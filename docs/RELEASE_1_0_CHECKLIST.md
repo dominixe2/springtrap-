@@ -1,9 +1,9 @@
 # Micro Helper 1.0 release checklist
 
-**Version:** 0.9  
-**Snapshot date:** 2026-11-27 (JARVIS security and repository protection state refreshed)  
+**Version:** 0.10  
+**Snapshot date:** 2026-11-29 (restore-validation and repository state refreshed)  
 **Baseline:** `micro-helper` branch at `02125f6b3d90055243a65bfc40800fdcae6827b8`  
-**Related release work:** [PR #64](https://github.com/dominixe2/springtrap-/pull/64) (draft, auth bootstrap), [PR #66](https://github.com/dominixe2/springtrap-/pull/66) (draft, cache boundary), [PR #67](https://github.com/dominixe2/springtrap-/pull/67) (draft, workflow maintenance), [PR #63](https://github.com/dominixe2/springtrap-/pull/63) (draft, local Python offline workspace), [PR #55](https://github.com/dominixe2/springtrap-/pull/55), [PR #62](https://github.com/dominixe2/springtrap-/pull/62), [PR #61](https://github.com/dominixe2/springtrap-/pull/61), [JARVIS PR #15](https://github.com/dominixe2/jarvis/pull/15), [PR #29](https://github.com/dominixe2/springtrap-/pull/29), [JARVIS adapter contract](JARVIS_ADAPTER_CONTRACT.md)
+**Related release work:** [PR #68](https://github.com/dominixe2/springtrap-/pull/68) (draft, strict backup-restore validation), [PR #65](https://github.com/dominixe2/springtrap-/pull/65) (draft, vault background abort), [PR #64](https://github.com/dominixe2/springtrap-/pull/64) (draft, auth bootstrap), [PR #66](https://github.com/dominixe2/springtrap-/pull/66) (draft, cache boundary), [PR #67](https://github.com/dominixe2/springtrap-/pull/67) (draft, workflow maintenance), [PR #63](https://github.com/dominixe2/springtrap-/pull/63) (draft, local Python offline workspace), [PR #55](https://github.com/dominixe2/springtrap-/pull/55), [PR #62](https://github.com/dominixe2/springtrap-/pull/62), [PR #61](https://github.com/dominixe2/springtrap-/pull/61), [JARVIS PR #15](https://github.com/dominixe2/jarvis/pull/15), [PR #29](https://github.com/dominixe2/springtrap-/pull/29), [JARVIS adapter contract](JARVIS_ADAPTER_CONTRACT.md)
 
 ## Scoring rules
 
@@ -74,6 +74,17 @@ This checklist does not equate open issues with confirmed defects. At this snaps
 - **Defect accounting:** zero open issues labelled `bug` returned for Micro Helper or JARVIS. **Defects fixed this run: 0. New confirmed defects: 0.** Open roadmap/security PRs are not counted as bugs.
 - **Score:** remains **34/100 (34%)**. Documentation/contract work, CI-only workflow maintenance and unmerged PRs do not earn points. Physical Android/Windows acceptance, release packaging, live hosting, auth/isolation, memory lifecycle and adapter integration remain unverified.
 - **Local validation:** NOT RUN — no repository checkout/runtime was available in this environment. GitHub CI is the remote verification path; this documentation commit must still pass its checks.
+
+## Evidence update — 2026-11-29
+
+- **Baseline confirmed unchanged:** Micro Helper `main` remains `6724afedeb5d36069cc67363daf932db1bd0a2aa` (2026-11-05) and `micro-helper` remains `02125f6b3d90055243a65bfc40800fdcae6827b8` (2026-11-07). No merge or release change was made.
+- **PR #68 restore validation:** its previous head `ab656df9829d2e7fd947a19631e6d346362835ec` passed Micro Helper checks [#46177207593](https://github.com/dominixe2/springtrap-/actions/runs/46177207593) (70 passed, 2 skipped) and mobile-browser checks [#46177207620](https://github.com/dominixe2/springtrap-/actions/runs/46177207620) (72 passed). It is still a draft stacked on PR #13 and earns no release points.
+- **Test-only follow-up committed to PR #68:** commit [`98e986c`](https://github.com/dominixe2/springtrap-/commit/98e986c6a1bdba2bf491d95f810e468a203c7244) expands the malformed-restore matrix across memory, message, task and profile fields, including invalid completion values. Hosted CI run [#46297814299](https://github.com/dominixe2/springtrap-/actions/runs/46297814299) is **RUNNING** at this snapshot; other run results are not yet confirmed. Local test execution is **NOT RUN**.
+- **JARVIS:** main remains `d605498ac849536a7c0127c3aacce791a139f0c5`. PR #13/#14/#15 are open drafts on heads `2bad1ff4659aa41c3d1a434cdc6572a46d48fca4`, `91cef35e91cf4c043648790aa17a6f2feb561482` and `f5c5f5239240338b7ea5106a66d0465ed1c4248d`; workflow runs and combined statuses are empty on these heads. No adapter is implemented.
+- **Rulesets / protection:** rulesets GET returned an empty list for both repositories. Direct branch-protection GET requests returned 403 `Resource not accessible by integration`; current protection settings therefore could not be independently verified. Issue #51 contains the earlier direct metadata evidence and remains open.
+- **Defects:** fresh `label:bug is:open` queries returned zero tracked bugs in both repositories. This is not proof of no unreported defects. **New defects confirmed this run: 0; runtime defects fixed this run: 0.** The PR #68 code fix is unmerged and not counted as shipped.
+- **Score:** remains **34/100 (34%)**, change **0 pp**. The test-coverage update, open PRs and documentation refresh do not earn acceptance points.
+- **Device, hosted and release verification:** physical Android/Windows acceptance, AppDeploy publication, Cloudflare deployment and adapter acceptance remain **NOT RUN/BLOCKED** as previously recorded. AppDeploy's usage-limit blocker remains the documented deployment constraint.
 
 ## Update procedure
 
