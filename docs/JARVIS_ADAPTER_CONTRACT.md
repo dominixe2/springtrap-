@@ -1,6 +1,6 @@
 # Micro Helper–JARVIS adapter contract (draft)
 
-**Snapshot:** 2026-11-27  
+**Snapshot:** 2026-11-29  
 **Status:** Architecture boundary only; no adapter implementation or release credit.
 
 ## Why this contract exists
@@ -58,3 +58,11 @@ The future adapter interface should expose only typed operations, such as `statu
 ## Release decision
 
 The adapter is **not implemented** and must not be enabled. PR #13/#14/#15 need independent review, CI, and local-device validation. This document is a guardrail for a future small integration; it adds no Micro Helper 1.0 acceptance points.
+
+
+## Repository verification refresh — 2026-11-29
+
+- JARVIS `main` remains at `d605498ac849536a7c0127c3aacce791a139f0c5`; PR #13, #14 and #15 remain open drafts at the heads listed above.
+- GitHub Actions workflow runs and combined commit statuses were queried for all three heads and returned no runs/statuses. They remain unverified; the old main-branch CI run does not cover them.
+- Repository rulesets returned an empty list. The branch-protection API was denied to this connection (403), so current direct branch-protection state cannot be reverified here.
+- No adapter code or release credit is added by this refresh.
