@@ -1,7 +1,7 @@
 # Micro Helper 1.0 release checklist
 
-**Version:** 0.10  
-**Snapshot date:** 2026-11-29 (restore-validation and repository state refreshed)  
+**Version:** 0.11  
+**Snapshot date:** 2026-12-01 (whitespace restore-validation follow-up added; CI pending)  
 **Baseline:** `micro-helper` branch at `02125f6b3d90055243a65bfc40800fdcae6827b8`  
 **Related release work:** [PR #68](https://github.com/dominixe2/springtrap-/pull/68) (draft, strict backup-restore validation), [PR #65](https://github.com/dominixe2/springtrap-/pull/65) (draft, vault background abort), [PR #64](https://github.com/dominixe2/springtrap-/pull/64) (draft, auth bootstrap), [PR #66](https://github.com/dominixe2/springtrap-/pull/66) (draft, cache boundary), [PR #67](https://github.com/dominixe2/springtrap-/pull/67) (draft, workflow maintenance), [PR #63](https://github.com/dominixe2/springtrap-/pull/63) (draft, local Python offline workspace), [PR #55](https://github.com/dominixe2/springtrap-/pull/55), [PR #62](https://github.com/dominixe2/springtrap-/pull/62), [PR #61](https://github.com/dominixe2/springtrap-/pull/61), [JARVIS PR #15](https://github.com/dominixe2/jarvis/pull/15), [PR #29](https://github.com/dominixe2/springtrap-/pull/29), [JARVIS adapter contract](JARVIS_ADAPTER_CONTRACT.md)
 
@@ -90,3 +90,12 @@ This checklist does not equate open issues with confirmed defects. At this snaps
 ## Update procedure
 
 For each development run, update this file in the same reviewable PR or a focused release-status PR. Increment the version, snapshot date and baseline commit; change earned points only when new implementation and evidence satisfy the scoring rules. Record each newly fixed defect once, keep open issues separate from bugs, and never mark version 1.0 released until every release gate above is satisfied.
+
+
+## Run 11 evidence update — 2026-12-01
+
+- **PR #68 follow-up committed:** head `6c6ec8d7b0b21578ee96deb87a30e95a4de115f4`. The restore validator rejects whitespace-only required fields (profile, memory, conversation and task records) and non-integer completion flags, including `0.0` and `1.0`. Regression coverage adds 14 parameterized cases while retaining assertions that the existing profile, memory, task and conversation data is unchanged after rejection.
+- **CI on the new PR #68 head: NOT RUN** at this snapshot; combined status and PR workflow-run lookup returned no checks. The earlier PASS evidence on `98e986c6a1bdba2bf491d95f810e468a203c7244` does not validate the follow-up.
+- The change remains stacked on PR #13 and is unmerged. It earns no release points until CI, review and integration.
+- **Score:** 34/100 remains unchanged; no release acceptance criterion is newly verified. Local test execution and physical Android/Windows acceptance remain NOT RUN.
+- **Defect accounting:** one validation edge case is addressed in unmerged code, but it is not counted as a confirmed fixed defect until the new CI results pass.
