@@ -95,7 +95,7 @@ For each development run, update this file in the same reviewable PR or a focuse
 ## Run 11 evidence update — 2026-12-01
 
 - **PR #68 follow-up committed:** head `6c6ec8d7b0b21578ee96deb87a30e95a4de115f4`. The restore validator rejects whitespace-only required fields (profile, memory, conversation and task records) and non-integer completion flags, including `0.0` and `1.0`. Regression coverage adds 14 parameterized cases while retaining assertions that the existing profile, memory, task and conversation data is unchanged after rejection.
-- **CI on the new PR #68 head: NOT RUN** at this snapshot; combined status and PR workflow-run lookup returned no checks. The earlier PASS evidence on `98e986c6a1bdba2bf491d95f810e468a203c7244` does not validate the follow-up.
+- **PASS on current PR #68 head:** Micro Helper checks run [#46716523222](https://github.com/dominixe2/springtrap-/actions/runs/46716523222) — 97 passed, 2 skipped; embedded JavaScript syntax and Python compilation passed. Mobile browser tests run [#46716523244](https://github.com/dominixe2/springtrap-/actions/runs/46716523244) — 99 passed. One non-blocking Starlette/httpx TestClient deprecation warning remains in both suites.
 - The change remains stacked on PR #13 and is unmerged. It earns no release points until CI, review and integration.
 - **Score:** 34/100 remains unchanged; no release acceptance criterion is newly verified. Local test execution and physical Android/Windows acceptance remain NOT RUN.
-- **Defect accounting:** one validation edge case is addressed in unmerged code, but it is not counted as a confirmed fixed defect until the new CI results pass.
+- **Defect accounting:** one restore-validation edge case is now covered and CI-verified in the unmerged PR; it is not counted as a shipped defect fix until integration.
