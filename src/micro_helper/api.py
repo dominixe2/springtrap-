@@ -233,10 +233,10 @@ async def restore_backup(request: RestoreRequest):
     keys = ("agent_name", "language", "style", "updated_at")
     if (
         any(not isinstance(profile.get(key), str) for key in keys)
-        or not profile["agent_name"]
-        or len(profile["language"]) < 2
-        or not profile["style"]
-        or not profile["updated_at"]
+        or not profile["agent_name"].strip()
+        or len(profile["language"].strip()) < 2
+        or not profile["style"].strip()
+        or not profile["updated_at"].strip()
     ):
         raise HTTPException(status_code=422, detail="Profil v záloze není platný.")
     if len(memories) > 10000 or len(messages) > 100000 or len(tasks) > 10000:
@@ -284,9 +284,9 @@ async def restore_backup(request: RestoreRequest):
         if any(row[1] not in ("user", "assistant") for row in message_rows):
             raise ValueError()
         if (
-            any(not row[1] or not row[2] or not row[3] for row in memory_rows)
-            or any(not row[2] or not row[3] for row in message_rows)
-            or any(not row[1] or not row[5] for row in task_rows)
+            any(not row[1].strip() or not row[2].strip() or not row[3].strip() for row in memory_rows)
+            or any(not row[2].strip() or not row[3].strip() for row in message_rows)
+            or any(not row[1].strip() or not row[5].strip() for row in task_rows)
         ):
             raise ValueError()
         # Primary keys must be positive and unique within each restored collection.
