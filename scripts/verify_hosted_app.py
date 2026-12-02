@@ -18,6 +18,28 @@ def read(path: str) -> str:
     return file.read_text(encoding="utf-8")
 
 
+def extract_storage_keys(source: str, storage_name: str) -> set[str]:
+    """Collect literal Storage API keys, including window/globalThis-qualified calls."""
+    if storage_name not in {"localStorage", "sessionStorage"}:
+        raise ValueError("Unsupported browser storage object.")
+    qualifier = r"(?:window|globalThis)\s*\.\s*"
+    pattern = re.compile(
+        rf"\b(?:{qualifier})?{storage_name}\s*\.\s*"
+        r"(?:getItem|setItem|removeItem)\s*\(\s*(['\"])(.*?)\1"
+    )
+    return {key for _, key in pattern.findall(source)}
+
+
+def uses_storage_bracket_notation(source: str, storage_name: str) -> bool:
+    """Reject bracket access because a static key allowlist cannot inspect it safely."""
+    if storage_name not in {"localStorage", "sessionStorage"}:
+        raise ValueError("Unsupported browser storage object.")
+    return bool(re.search(
+        rf"\b(?:(?:window|globalThis)\s*\.\s*)?{storage_name}\s*\[",
+        source,
+    ))
+
+
 def main() -> None:
     package = json.loads(read("package.json"))
     manifest = json.loads(read("public/manifest.webmanifest"))
@@ -49,10 +71,61 @@ def main() -> None:
     assert "privateDataNotice" in html and "Soukromá data jsou uzamčena" in html
     assert "privateDataError(401" in html and "privateDataError(503" in html
     assert "'Cache-Control': 'no-store'" in html
-    storage_keys = re.findall(r"localStorage\.(?:getItem|setItem|removeItem)\(\s*(['\"])(.*?)\1", html)
-    unexpected_storage = sorted({key for _, key in storage_keys} - {"mh_name", "mh_model"})
+    if uses_storage_bracket_notation(html, "localStorage"):
+        raise SystemExit("Bracket-based localStorage access is not allowed by the static key policy")
+    storage_keys = extract_storage_keys(html, "localStorage")
+    unexpected_storage = sorted(storage_keys - {"mh_name", "mh_model"})
     if unexpected_storage:
         raise SystemExit(f"Unexpected private or unknown localStorage keys: {unexpected_storage}")
+
+    # sessionStorage may contain only the short-lived Windows pairing token.
+    if uses_storage_bracket_notation(html, "sessionStorage"):
+        raise SystemExit("Bracket-based sessionStorage access is not allowed by the static key policy")
+    session_storage_keys = extract_storage_keys(html, "sessionStorage")
+    unexpected_session = sorted(session_storage_keys - {"mh_windows_session"})
+    if unexpected_session:
+        raise SystemExit(
+            f"Unexpected private or unknown sessionStorage keys: {unexpected_session}"
+        )
+
+    # Private account routes must pass through the authenticated apiFetch wrapper.
+    # Direct fetch is reserved for the separate relay pairing/revocation endpoints.
+    direct_fetch_args = re.findall(r"\bfetch\s*\(\s*([^,)]{1,220})", html)
+    private_routes = re.compile(
+        r"/(?:api/)?v1/(?:status|profile|memories|preferences|conversations|tasks|reports|learning|chat|search|images)(?:/|['?]|$)"
+    )
+    bypasses = [
+        argument.strip()
+        for argument in direct_fetch_args
+        if private_routes.search(argument) and not argument.lstrip().startswith("relay")
+    ]
+    if bypasses:
+        raise SystemExit(
+            f"Private API calls bypass authenticated apiFetch: {bypasses}"
+        )
+
+    api_fetch_match = re.search(
+        r"const apiFetch = async \(path, init = \{\}\) => \{(.*?)\n      \};",
+        html,
+        flags=re.DOTALL,
+    )
+    if not api_fetch_match:
+        raise SystemExit("Authenticated apiFetch wrapper is missing")
+    api_fetch_body = api_fetch_match.group(1)
+    client_guard = api_fetch_body.find("if (!client)")
+    user_guard = api_fetch_body.find("if (!signedInUser)")
+    request_dispatch = api_fetch_body.find("client.api[method]")
+    if not (
+        0 <= client_guard < request_dispatch
+        and 0 <= user_guard < request_dispatch
+    ):
+        raise SystemExit("Private API request can run before client and user guards")
+    if (
+        "privateDataError(401" not in api_fetch_body
+        or "privateDataError(503" not in api_fetch_body
+        or html.count("'Cache-Control': 'no-store'") < 2
+    ):
+        raise SystemExit("Private API success and error responses must both be no-store")
     assert "url.pathname.startsWith('/api/')" in service_worker
     assert "url.pathname.startsWith('/v1/')" in service_worker
 
