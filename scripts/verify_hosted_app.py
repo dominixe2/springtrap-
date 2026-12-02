@@ -56,7 +56,7 @@ def main() -> None:
 
     # sessionStorage may contain only the short-lived Windows pairing token.
     session_storage_keys = re.findall(
-        r"sessionStorage\\.(?:getItem|setItem|removeItem)\\(\\s*(['\\"])(.*?)\\1",
+        r"sessionStorage\.(?:getItem|setItem|removeItem)\(\s*(['\"])(.*?)\1",
         html,
     )
     unexpected_session = sorted(
@@ -69,7 +69,7 @@ def main() -> None:
 
     # Private account routes must pass through the authenticated apiFetch wrapper.
     # Direct fetch is reserved for the separate relay pairing/revocation endpoints.
-    direct_fetch_args = re.findall(r"\\bfetch\\s*\\(\\s*([^,)]{1,220})", html)
+    direct_fetch_args = re.findall(r"\bfetch\s*\(\s*([^,)]{1,220})", html)
     private_routes = re.compile(
         r"/(?:api/)?v1/(?:status|profile|memories|preferences|conversations|tasks|reports|learning|chat|search|images)(?:/|['?]|$)"
     )
@@ -84,7 +84,7 @@ def main() -> None:
         )
 
     api_fetch_match = re.search(
-        r"const apiFetch = async \\(path, init = \\{\\}\\) => \\{(.*?)\\n      \\};",
+        r"const apiFetch = async \(path, init = \{\}\) => \{(.*?)\n      \};",
         html,
         flags=re.DOTALL,
     )
@@ -99,7 +99,7 @@ def main() -> None:
         and 0 <= user_guard < request_dispatch
     ):
         raise SystemExit("Private API request can run before client and user guards")
-    if api_fetch_body.count("'Cache-Control': 'no-store'") < 2:
+    if ("privateDataError(401" not in api_fetch_body or "privateDataError(503" not in api_fetch_body or html.count("'Cache-Control': 'no-store'") < 2:
         raise SystemExit("Private API success and error responses must both be no-store")
     assert "url.pathname.startsWith('/api/')" in service_worker
     assert "url.pathname.startsWith('/v1/')" in service_worker
