@@ -53,6 +53,54 @@ def main() -> None:
     unexpected_storage = sorted({key for _, key in storage_keys} - {"mh_name", "mh_model"})
     if unexpected_storage:
         raise SystemExit(f"Unexpected private or unknown localStorage keys: {unexpected_storage}")
+
+    # sessionStorage may contain only the short-lived Windows pairing token.
+    session_storage_keys = re.findall(
+        r"sessionStorage\\.(?:getItem|setItem|removeItem)\\(\\s*(['\\"])(.*?)\\1",
+        html,
+    )
+    unexpected_session = sorted(
+        {key for _, key in session_storage_keys} - {"mh_windows_session"}
+    )
+    if unexpected_session:
+        raise SystemExit(
+            f"Unexpected private or unknown sessionStorage keys: {unexpected_session}"
+        )
+
+    # Private account routes must pass through the authenticated apiFetch wrapper.
+    # Direct fetch is reserved for the separate relay pairing/revocation endpoints.
+    direct_fetch_args = re.findall(r"\\bfetch\\s*\\(\\s*([^,)]{1,220})", html)
+    private_routes = re.compile(
+        r"/(?:api/)?v1/(?:status|profile|memories|preferences|conversations|tasks|reports|learning|chat|search|images)(?:/|['?]|$)"
+    )
+    bypasses = [
+        argument.strip()
+        for argument in direct_fetch_args
+        if private_routes.search(argument) and not argument.lstrip().startswith("relay")
+    ]
+    if bypasses:
+        raise SystemExit(
+            f"Private API calls bypass authenticated apiFetch: {bypasses}"
+        )
+
+    api_fetch_match = re.search(
+        r"const apiFetch = async \\(path, init = \\{\\}\\) => \\{(.*?)\\n      \\};",
+        html,
+        flags=re.DOTALL,
+    )
+    if not api_fetch_match:
+        raise SystemExit("Authenticated apiFetch wrapper is missing")
+    api_fetch_body = api_fetch_match.group(1)
+    client_guard = api_fetch_body.find("if (!client)")
+    user_guard = api_fetch_body.find("if (!signedInUser)")
+    request_dispatch = api_fetch_body.find("client.api[method]")
+    if not (
+        0 <= client_guard < request_dispatch
+        and 0 <= user_guard < request_dispatch
+    ):
+        raise SystemExit("Private API request can run before client and user guards")
+    if api_fetch_body.count("'Cache-Control': 'no-store'") < 2:
+        raise SystemExit("Private API success and error responses must both be no-store")
     assert "url.pathname.startsWith('/api/')" in service_worker
     assert "url.pathname.startsWith('/v1/')" in service_worker
 
