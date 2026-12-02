@@ -17,6 +17,7 @@ def read(path: str) -> str:
         raise SystemExit(f"Missing hosted source file: {path}")
     return file.read_text(encoding="utf-8")
 
+
 def extract_storage_keys(source: str, storage_name: str) -> set[str]:
     """Collect literal Storage API keys, including window/globalThis-qualified calls."""
     if storage_name not in {"localStorage", "sessionStorage"}:
