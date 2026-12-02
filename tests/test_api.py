@@ -152,11 +152,13 @@ def test_pwa_manifest_icon_and_service_worker_are_served():
     assert "micro-helper-pwa-v2" in worker.text
 
 
-def test_home_page_has_offline_local_fallback():
+def test_home_page_does_not_install_plaintext_private_offline_fallback():
     response = client.get("/")
     assert response.status_code == 200
-    assert "micro_helper_offline_v1" in response.text
-    assert "offline-local" in response.text
+    assert "micro_helper_offline_v1" not in response.text
+    assert "Offline-first local fallback" not in response.text
+    assert "window.fetch = async" not in response.text
+    assert "Offline soukromá data: uzamčená do šifrovaného trezoru" in response.text
 
 
 
@@ -331,7 +333,7 @@ def test_learning_plan_requires_nonempty_steps():
 
 
 
-def test_home_page_exposes_learning_plan_ui_and_offline_support():
+def test_home_page_exposes_learning_plan_ui_and_discloses_offline_lock():
     response = client.get("/")
     assert response.status_code == 200
     html = response.text
@@ -339,4 +341,5 @@ def test_home_page_exposes_learning_plan_ui_and_offline_support():
     assert 'id="learningPlanList"' in html
     assert 'id="learningPlanFilter"' in html
     assert "Learning plans UI" in html
-    assert 'url.pathname === "/v1/learning-plans" && method === "POST"' in html
+    assert "Offline soukromá data: uzamčená do šifrovaného trezoru" in html
+    assert "micro_helper_offline_v1" not in html

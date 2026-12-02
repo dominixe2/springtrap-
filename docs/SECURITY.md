@@ -29,5 +29,6 @@
 - The Android wrapper loads the hosted origin, so cloud data and AI depend on network and the AppDeploy account.
 - The current APK is debug-signed. Do not publish it as a Play Store release. A production signing key and a protected release-signing workflow are still required for store distribution.
 - The Windows EXE is not code-signed; Windows SmartScreen may display a warning.
-- The browser-local fallback uses browser storage and is not encrypted by this app. Treat device access and browser profile security accordingly.
+- The active `micro-helper` branch does not read or write the legacy plaintext `micro_helper_offline_v1` store. Existing legacy values are left untouched; private data remain unavailable when the local API is unreachable until the encrypted offline-vault stack is integrated.
+- The local Python API has loopback/Origin defenses but this branch does not provide complete local account authentication. Keep it bound to `127.0.0.1`; do not expose it to a LAN or the public internet.
 - A successful CI build proves packaging and static checks, not behavior on the user's physical phone or notebook.

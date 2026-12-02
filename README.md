@@ -52,3 +52,5 @@ uvicorn micro_helper.api:app --host 127.0.0.1 --port 8000
 ```
 
 Open http://127.0.0.1:8000 and run `pytest -q` for local tests.
+
+- When the local API is unavailable, the browser opens only the app shell; private profile, memory, history and task data are not loaded from plaintext browser storage. The legacy `micro_helper_offline_v1` value is left untouched. Encrypted offline access is still a separate draft integration and is not included in this branch.
