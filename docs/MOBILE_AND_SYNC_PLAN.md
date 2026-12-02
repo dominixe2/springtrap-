@@ -15,6 +15,7 @@ Micro Helper should be one product on Android and Windows, with the same profile
 
 - This does not yet create a native APK or Microsoft Store package.
 - Offline shell availability does not make AI chat work offline. The API and a local Ollama model must be running and reachable.
+- Private browser records are not kept in plaintext localStorage. If the local API is unavailable, the shell remains visible but private data are unavailable until the encrypted vault is integrated.
 - There is no sign-in/account system or cross-device sync endpoint yet.
 - The current SQLite database remains local to the computer running the API.
 - Browser installation generally requires HTTPS, except for localhost. A phone cannot access the notebook's localhost address as if it were the same device.
