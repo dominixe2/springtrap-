@@ -99,7 +99,11 @@ def main() -> None:
         and 0 <= user_guard < request_dispatch
     ):
         raise SystemExit("Private API request can run before client and user guards")
-    if ("privateDataError(401" not in api_fetch_body or "privateDataError(503" not in api_fetch_body or html.count("'Cache-Control': 'no-store'") < 2:
+    if (
+        "privateDataError(401" not in api_fetch_body
+        or "privateDataError(503" not in api_fetch_body
+        or html.count("'Cache-Control': 'no-store'") < 2
+    ):
         raise SystemExit("Private API success and error responses must both be no-store")
     assert "url.pathname.startsWith('/api/')" in service_worker
     assert "url.pathname.startsWith('/v1/')" in service_worker
