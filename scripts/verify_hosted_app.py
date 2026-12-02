@@ -27,7 +27,7 @@ def main() -> None:
     html = read("index.html")
     read("src/main.ts")
     read("src/styles.css")
-    read("public/sw.js")
+    service_worker = read("public/sw.js")
     read("public/icon.svg")
 
     assert package["name"], "package.json must have a package name"
@@ -40,6 +40,22 @@ def main() -> None:
     assert "POST /api/v1/tasks/:id/run" in backend, "Saved AI tasks need an executable backend route"
     assert "thinkingMode = data.thinkingMode" in backend, "Chat must honor the selected response depth"
 
+    # Signed-out guest mode must fail closed for private records. Legacy values are
+    # intentionally left untouched for a future explicit, reversible vault migration.
+    for legacy_key in ("micro_helper_local_v1", "micro_helper_offline_v1"):
+        assert legacy_key not in html, f"Hosted UI must not read or write legacy key {legacy_key}"
+    for forbidden in ("const localApi", "readLocal", "writeLocal", "window.fetch = async", "importLocalData"):
+        assert forbidden not in html, f"Legacy guest storage path returned: {forbidden}"
+    assert "privateDataNotice" in html and "Soukromá data jsou uzamčena" in html
+    assert "privateDataError(401" in html and "privateDataError(503" in html
+    assert "'Cache-Control': 'no-store'" in html
+    storage_keys = re.findall(r"localStorage\.(?:getItem|setItem|removeItem)\(\s*(['\"])(.*?)\1", html)
+    unexpected_storage = sorted({key for _, key in storage_keys} - {"mh_name", "mh_model"})
+    if unexpected_storage:
+        raise SystemExit(f"Unexpected private or unknown localStorage keys: {unexpected_storage}")
+    assert "url.pathname.startsWith('/api/')" in service_worker
+    assert "url.pathname.startsWith('/v1/')" in service_worker
+
     for control in ("generateImage", "analyzeImage", "readImageText"):
         assert f"getElementById('{control}')" in html, f"Missing image studio control: {control}"
     for route in ("/v1/images/generate", "/v1/images/analyze", "/v1/images/ocr", "/v1/tasks/"):
@@ -51,6 +67,9 @@ def main() -> None:
         "image OCR",
         "AI task execution endpoint",
         "persisted task result",
+        "guest-mode private data fail-closed",
+        "legacy local data preservation without automatic reads",
+        "no plaintext private records in localStorage/sessionStorage",
     }
     covered = {name for item in tests for name in item.get("covers", [])}
     if not required_coverage.issubset(covered):

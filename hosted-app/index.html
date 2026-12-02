@@ -341,7 +341,7 @@
         <div class="orb"></div>
         <div>
           <h1 id="title">Micro Helper</h1>
-          <small>Tvůj osobní AI pomocník · cloud i místní režim</small>
+          <small>Tvůj osobní AI pomocník · cloud i offline shell</small>
         </div>
         <span class="status" id="status">Připraven</span>
       </header>
@@ -356,13 +356,12 @@
         <button type="button" id="signOut" hidden>Odhlásit</button>
         <button type="button" id="installApp" hidden>Nainstalovat na telefon</button>
         <small><a href="https://github.com/dominixe2/springtrap-/actions/workflows/android-apk.yml?query=branch%3Amicro-helper" target="_blank" rel="noopener">Stáhnout Android APK</a> · APK je testovací sestavení z GitHub Actions</small>
-        <small id="accountState">Místní režim · přihlas se pro AI a synchronizaci</small>
-        <button type="button" id="importLocalData" hidden>Importovat místní data do účtu</button>
-        <small id="importHint" hidden>Import přenese poznámky, preference, plány, úkoly a jméno agenta. Místní kopie zůstane zachovaná; historie chatu se nepřenáší.</small>
+        <small id="accountState">Nepřihlášený režim · soukromá data jsou uzamčena</small>
+        <small id="privateDataNotice" role="status">Bez přihlášení je dostupná pouze offline kostra aplikace. Soukromá paměť, historie, preference, úkoly a plány zůstávají uzamčené. Dřívější místní záznamy nejsou automaticky načítány, měněny ani mazány; bezpečný import bude dostupný až po dokončení šifrovaného trezoru.</small>
       </section>
       <section id="messages">
         <div class="msg agent">
-          Ahoj! Jsem Micro Helper. Bez přihlášení funguji místně v tomto telefonu. Přihlas se a zapni cloudové AI odpovědi i synchronizaci mezi zařízeními.
+          Ahoj! Jsem Micro Helper. Bez přihlášení můžeš otevřít aplikaci, ale soukromá data, paměť, historie a cloudové funkce zůstávají uzamčené. Přihlas se pro bezpečné ukládání a synchronizaci mezi zařízeními.
         </div>
       </section>
       <form id="chat">
@@ -638,7 +637,9 @@
         const accountState = document.getElementById('accountState');
         const signIn = document.getElementById('signIn');
         const signOut = document.getElementById('signOut');
+        const privateDataNotice = document.getElementById('privateDataNotice');
         if (signedInUser) {
+          if (privateDataNotice) privateDataNotice.hidden = true;
           if (accountState) accountState.textContent = 'Synchronizace zapnuta · ' + (signedInUser.email || signedInUser.name || 'přihlášený účet');
           if (signIn) signIn.hidden = true;
           if (signOut) signOut.hidden = false;
@@ -646,11 +647,14 @@
           const modeLabel = document.getElementById('modeLabel');
           if (modeLabel) modeLabel.textContent = 'Režim: cloud · synchronizace zapnuta';
         } else {
-          if (accountState) accountState.textContent = 'Místní režim · přihlas se pro AI a synchronizaci';
+          if (privateDataNotice) privateDataNotice.hidden = false;
+          if (accountState) accountState.textContent = client
+            ? 'Nepřihlášený režim · soukromá data jsou uzamčena'
+            : 'Přihlašovací služba není dostupná · soukromá data zůstávají uzamčena';
           if (signIn) signIn.hidden = false;
           if (signOut) signOut.hidden = true;
           const modeLabel = document.getElementById('modeLabel');
-          if (modeLabel) modeLabel.textContent = 'Režim: místní · data jen v tomto zařízení';
+          if (modeLabel) modeLabel.textContent = 'Režim: offline shell · soukromá data uzamčena';
         }
       });
       let deferredInstallPrompt = null;
@@ -685,232 +689,34 @@
         if (client) await client.auth.signOut();
         location.reload();
       });
-      const localKey = 'micro_helper_local_v1';
-      const localDefaults = () => ({
-        profile: { agent_name: 'Micro Helper', language: 'cs-CZ', style: 'friendly' },
-        memories: [], preferences: [], messages: [], learningPlans: [], tasks: [], reports: [], nextId: 1
-      });
-      const readLocal = () => {
-        try {
-          const saved = JSON.parse(localStorage.getItem(localKey) || 'null');
-          return saved && typeof saved === 'object' ? { ...localDefaults(), ...saved } : localDefaults();
-        } catch { return localDefaults(); }
-      };
-      const writeLocal = state => {
-        try { localStorage.setItem(localKey, JSON.stringify(state)); return true; }
-        catch { return false; }
-      };
-      const localReply = (data, status = 200) =>
-        new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
-      const localApi = async (path, init = {}) => {
-        const url = new URL(path, location.origin);
-        const method = String(init.method || 'GET').toUpperCase();
-        let body = {};
-        try { body = JSON.parse(init.body || '{}'); } catch {}
-        const state = readLocal();
-        const fail = (detail, status = 422) => localReply({ detail }, status);
-        if (url.pathname === '/v1/status' && method === 'GET')
-          return localReply({ product: 'Micro Helper', mode: 'local-only', authenticated: false, sync: false, storage: 'browser-localStorage' });
-        if (url.pathname === '/v1/models' && method === 'GET')
-          return localReply({ available: false, models: [], note: 'V místním režimu není připojen AI model. Přihlas se pro cloudové AI odpovědi.' });
-        if (url.pathname === '/v1/profile' && method === 'GET') return localReply(state.profile);
-        if (url.pathname === '/v1/profile' && method === 'PUT') {
-          state.profile = { ...state.profile, agent_name: String(body.agent_name || 'Micro Helper').trim().slice(0, 30) || 'Micro Helper', language: 'cs-CZ' };
-          if (!writeLocal(state)) return fail('V zařízení není dost místa pro uložení.', 507);
-          return localReply(state.profile);
-        }
-        if (url.pathname === '/v1/memories' && method === 'GET') return localReply({ memories: [...state.memories].reverse() });
-        if (url.pathname === '/v1/memories' && method === 'POST') {
-          const content = String(body.content || '').trim();
-          if (!content) return fail('Poznámka nesmí být prázdná.');
-          const item = { id: state.nextId++, content: content.slice(0, 4000), category: String(body.category || 'preference'), created_at: new Date().toISOString() };
-          state.memories.push(item); state.memories = state.memories.slice(-200);
-          if (!writeLocal(state)) return fail('Poznámku se nepodařilo uložit do tohoto zařízení.', 507);
-          return localReply(item, 201);
-        }
-        const memoryMatch = url.pathname.match(/^\/v1\/memories\/(\d+)$/);
-        if (memoryMatch) {
-          const id = Number(memoryMatch[1]), item = state.memories.find(x => x.id === id);
-          if (!item) return fail('Poznámka nebyla nalezena.', 404);
-          if (method === 'PUT') {
-            const content = String(body.content || '').trim();
-            if (!content) return fail('Poznámka nesmí být prázdná.');
-            item.content = content.slice(0, 4000); item.category = String(body.category || item.category);
-            if (!writeLocal(state)) return fail('Změnu se nepodařilo uložit.', 507);
-            return localReply(item);
-          }
-          if (method === 'DELETE') {
-            state.memories = state.memories.filter(x => x.id !== id);
-            if (!writeLocal(state)) return fail('Poznámku se nepodařilo smazat.', 507);
-            return localReply({ deleted: true });
-          }
-        }
-        if (url.pathname === '/v1/preferences' && method === 'GET') return localReply({ preferences: state.preferences });
-        if (url.pathname === '/v1/preferences' && method === 'POST') {
-          const category = String(body.category || 'other'), preference = String(body.preference || '').trim(), value = String(body.value || '').trim();
-          if (!preference || !value) return fail('Vyplň oblast i pravidlo.');
-          let item = state.preferences.find(x => x.category === category && x.preference === preference);
-          if (item) { item.value = value; item.updated_at = new Date().toISOString(); }
-          else { item = { id: state.nextId++, category, preference, value, source: 'user', updated_at: new Date().toISOString() }; state.preferences.push(item); }
-          if (!writeLocal(state)) return fail('Pravidlo se nepodařilo uložit.', 507);
-          return localReply(item, 201);
-        }
-        const preferenceMatch = url.pathname.match(/^\/v1\/preferences\/(\d+)$/);
-        if (preferenceMatch && method === 'DELETE') {
-          state.preferences = state.preferences.filter(x => x.id !== Number(preferenceMatch[1]));
-          if (!writeLocal(state)) return fail('Pravidlo se nepodařilo smazat.', 507);
-          return localReply({ deleted: true });
-        }
-        if (url.pathname === '/v1/conversations' && method === 'GET')
-          return localReply({ messages: state.messages.slice(-Math.min(100, Number(url.searchParams.get('limit') || 100))) });
-        if (url.pathname === '/v1/conversations' && method === 'DELETE') {
-          state.messages = [];
-          if (!writeLocal(state)) return fail('Konverzaci se nepodařilo vymazat.', 507);
-          return localReply({ deleted: true });
-        }
-        if (url.pathname === '/v1/chat' && method === 'POST') {
-          const message = String(body.message || '').trim();
-          if (!message) return fail('Napiš zprávu.');
-          const answer = 'Jsem v místním režimu. Tvoje zpráva se ukládá jen do tohoto zařízení, ale bez přihlášení není dostupná skutečná AI odpověď ani synchronizace. Přihlas se, pokud chceš zapnout cloudové AI.';
-          state.messages.push(
-            { id: state.nextId++, role: 'user', content: message.slice(0, 4000), created_at: new Date().toISOString() },
-            { id: state.nextId++, role: 'assistant', content: answer, created_at: new Date().toISOString() }
-          );
-          state.messages = state.messages.slice(-100);
-          if (!writeLocal(state)) return fail('Konverzaci se nepodařilo uložit.', 507);
-          return localReply({ reply: answer, mode: 'local-only' });
-        }
-        if (url.pathname === '/v1/tasks' && method === 'GET')
-          return localReply({ tasks: [...state.tasks].reverse().slice(0, Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 30)))) });
-        if (url.pathname === '/v1/tasks' && method === 'POST') {
-          const title = String(body.title || '').trim(), input_text = String(body.input_text || '').trim();
-          if (!title || !input_text) return fail('Úkol potřebuje název i zadání.');
-          const item = { id: crypto.randomUUID(), title: title.slice(0, 120), input_text: input_text.slice(0, 4000), kind: String(body.kind || 'agent.draft'), status: 'draft', created_at: new Date().toISOString() };
-          state.tasks.push(item); state.tasks = state.tasks.slice(-50);
-          if (!writeLocal(state)) return fail('Úkol se nepodařilo uložit.', 507);
-          return localReply(item, 201);
-        }
-        const cancelMatch = url.pathname.match(/^\/v1\/tasks\/([^/]+)\/cancel$/);
-        if (cancelMatch && method === 'POST') {
-          const item = state.tasks.find(x => x.id === decodeURIComponent(cancelMatch[1]));
-          if (!item) return fail('Úkol nebyl nalezen.', 404);
-          item.status = 'cancelled';
-          if (!writeLocal(state)) return fail('Změnu úkolu se nepodařilo uložit.', 507);
-          return localReply({ cancelled: true });
-        }
-        if (url.pathname === '/v1/reports' && method === 'GET') return localReply({ reports: state.reports });
-        if (url.pathname === '/v1/learning/plans' && method === 'GET')
-          return localReply({ plans: [...state.learningPlans].sort((a, b) => b.updated_at.localeCompare(a.updated_at)) });
-        if (url.pathname === '/v1/learning/plans' && method === 'POST') {
-          const title = String(body.title || '').trim(), objective = String(body.objective || '').trim(), status = String(body.status || 'draft');
-          if (!title || title.length > 120 || !objective || objective.length > 4000 || !['draft', 'active', 'paused'].includes(status)) return fail('Vyplň název, cíl a platný stav plánu.');
-          const now = new Date().toISOString();
-          const item = { id: crypto.randomUUID(), title, objective, status, steps: Array.isArray(body.steps) ? body.steps.map(String).slice(0, 40) : [], sources: Array.isArray(body.sources) ? body.sources.map(String).slice(0, 40) : [], version: 1, created_at: now, updated_at: now };
-          state.learningPlans.push(item); state.learningPlans = state.learningPlans.slice(-50);
-          if (!writeLocal(state)) return fail('Plán se nepodařilo uložit.', 507);
-          return localReply(item, 201);
-        }
-        const planMatch = url.pathname.match(/^\/v1\/learning\/plans\/([^/]+)$/);
-        if (planMatch) {
-          const item = state.learningPlans.find(x => x.id === decodeURIComponent(planMatch[1]));
-          if (!item) return fail('Učební plán nebyl nalezen.', 404);
-          if (method === 'PUT') {
-            const title = String(body.title || '').trim(), objective = String(body.objective || '').trim(), status = String(body.status || 'draft');
-            if (!title || title.length > 120 || !objective || objective.length > 4000 || !['draft', 'active', 'paused'].includes(status)) return fail('Neplatný učební plán.');
-            item.title = title; item.objective = objective; item.status = status;
-            item.steps = Array.isArray(body.steps) ? body.steps.map(String).slice(0, 40) : [];
-            item.sources = Array.isArray(body.sources) ? body.sources.map(String).slice(0, 40) : [];
-            item.version++; item.updated_at = new Date().toISOString();
-            if (!writeLocal(state)) return fail('Změnu plánu se nepodařilo uložit.', 507);
-            return localReply(item);
-          }
-          if (method === 'DELETE') {
-            state.learningPlans = state.learningPlans.filter(x => x.id !== item.id);
-            if (!writeLocal(state)) return fail('Plán se nepodařilo smazat.', 507);
-            return localReply({ deleted: true });
-          }
-        }
-        return fail('Tato funkce není dostupná v místním režimu.', 404);
-      };
+      const privateDataError = (status, detail) =>
+        new Response(JSON.stringify({ detail }), {
+          status,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
       const apiFetch = async (path, init = {}) => {
         const client = await appClientReady;
-        if (!client || !signedInUser) return localApi(path, init);
+        if (!client) return privateDataError(503, 'Přihlašovací služba není dostupná. Soukromá data zůstávají uzamčena.');
+        if (!signedInUser) return privateDataError(401, 'Soukromá data jsou uzamčena. Přihlas se ke svému účtu; offline guest ukládání zatím není k dispozici.');
         const method = String(init.method || 'GET').toLowerCase();
-        const route = path.replace(/^\/v1\//, '/api/v1/');
+        const route = path.startsWith('/v1/') ? '/api/v1/' + path.slice(4) : path;
         let payload;
         if (init.body) { try { payload = JSON.parse(init.body); } catch { payload = init.body; } }
         try {
           const result = await client.api[method](route, payload);
-          return new Response(JSON.stringify(result.data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          return new Response(JSON.stringify(result.data), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+          });
         } catch (err) {
           const status = Number(err.statusCode || err.status || 500);
-          const detail = err.responseText || err.message || 'Požadavek se nepodařilo dokončit.';
-          return new Response(JSON.stringify({ detail }), { status, headers: { 'Content-Type': 'application/json' } });
+          const detail = status === 401
+            ? 'Přihlášení vypršelo. Přihlas se znovu.'
+            : err.responseText || err.message || 'Požadavek se nepodařilo dokončit.';
+          return privateDataError(status, detail);
         }
       };
       const $ = id => document.getElementById(id);
-      const importButton = $('importLocalData');
-      const importHint = $('importHint');
-      const localImportMarker = user => 'mh_local_imported_' + String(user?.userId || user?.id || user?.email || 'account').replace(/[^a-zA-Z0-9_-]/g, '_');
-      const refreshImportButton = async () => {
-        const client = await appClientReady;
-        const user = client?.user;
-        const local = readLocal();
-        const hasLocalData = (local.profile?.agent_name && local.profile.agent_name !== 'Micro Helper') ||
-          local.memories.length || local.preferences.length || local.learningPlans.length || local.tasks.length;
-        const alreadyImported = user && localStorage.getItem(localImportMarker(user)) === '1';
-        importButton.hidden = !user || !hasLocalData || alreadyImported;
-        importHint.hidden = importButton.hidden;
-      };
-      refreshImportButton();
-      importButton.addEventListener('click', async () => {
-        importButton.disabled = true;
-        $('status').textContent = 'Připravuji bezpečný import';
-        try {
-          const client = await appClientReady;
-          if (!client?.user || !signedInUser) throw new Error('Nejdřív se přihlas ke svému účtu.');
-          const local = readLocal();
-          const request = async (path, method = 'GET', body) => {
-            const response = await apiFetch(path, { method, ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.detail || 'Import se nepodařil.');
-            return data;
-          };
-          let imported = 0, skipped = 0;
-          if (local.profile?.agent_name && local.profile.agent_name !== 'Micro Helper') {
-            await request('/v1/profile', 'PUT', local.profile); imported++;
-          }
-          const cloudMemories = (await request('/v1/memories')).memories || [];
-          for (const item of local.memories) {
-            if (cloudMemories.some(x => x.content === item.content && x.category === item.category)) { skipped++; continue; }
-            await request('/v1/memories', 'POST', { content: item.content, category: item.category }); imported++;
-          }
-          const cloudPreferences = (await request('/v1/preferences')).preferences || [];
-          for (const item of local.preferences) {
-            if (cloudPreferences.some(x => x.category === item.category && x.preference === item.preference && x.value === item.value)) { skipped++; continue; }
-            await request('/v1/preferences', 'POST', { category: item.category, preference: item.preference, value: item.value }); imported++;
-          }
-          const cloudPlans = (await request('/v1/learning/plans')).plans || [];
-          for (const item of local.learningPlans) {
-            if (cloudPlans.some(x => x.title === item.title && x.objective === item.objective)) { skipped++; continue; }
-            await request('/v1/learning/plans', 'POST', { title: item.title, objective: item.objective, status: ['draft', 'active', 'paused'].includes(item.status) ? item.status : 'draft', steps: item.steps || [], sources: item.sources || [] }); imported++;
-          }
-          const cloudTasks = (await request('/v1/tasks?limit=50')).tasks || [];
-          for (const item of local.tasks) {
-            if (cloudTasks.some(x => x.title === item.title && x.input_text === item.input_text)) { skipped++; continue; }
-            await request('/v1/tasks', 'POST', { title: item.title, input_text: item.input_text, kind: item.kind || 'agent.draft' }); imported++;
-          }
-          localStorage.setItem(localImportMarker(client.user), '1');
-          importButton.hidden = true; importHint.hidden = true;
-          $('accountState').textContent = 'Import dokončen · ' + imported + ' přeneseno, ' + skipped + ' duplicit přeskočeno. Místní kopie zůstala zachována.';
-          $('status').textContent = 'Data bezpečně přenesena';
-          location.reload();
-        } catch (err) {
-          $('accountState').textContent = 'Import nebyl dokončen: ' + (err.message || 'zkus to znovu');
-          $('status').textContent = 'Import se nepodařil';
-          importButton.disabled = false;
-        }
-      });
       let history = [];
       function add(text, who) {
         const d = document.createElement('div');
@@ -947,11 +753,18 @@
       };
       $('clear').onclick = async () => {
         try {
-          await apiFetch('/v1/conversations', { method: 'DELETE' });
-        } catch (e) {}
-        $('messages').innerHTML = '';
-        history = [];
-        add('Konverzace vymazána.', 'agent');
+          const response = await apiFetch('/v1/conversations', { method: 'DELETE' });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            add(data.detail || 'Přihlas se pro práci se soukromou historií.', 'agent');
+            return;
+          }
+          $('messages').replaceChildren();
+          history = [];
+          add('Konverzace vymazána.', 'agent');
+        } catch (error) {
+          add(error.message || 'Historii se nepodařilo vymazat.', 'agent');
+        }
       };
       (async () => {
         try {
@@ -1019,6 +832,7 @@
           try {
             const response = await apiFetch('/v1/memories');
             const data = await response.json();
+            if (!response.ok) throw new Error(data.detail || 'Přihlas se pro přístup k soukromé paměti.');
             root.replaceChildren();
             if (!data.memories.length) {
               root.textContent = 'Zatím nemáš uložené žádné poznámky.';
@@ -1065,7 +879,7 @@
               root.append(row);
             }
           } catch (error) {
-            root.textContent = 'Místní API není dostupné.';
+            root.textContent = error.message || 'Přihlas se pro přístup k soukromé paměti.';
           }
         }
         byId('memoryForm')?.addEventListener('submit', async event => {
@@ -1260,297 +1074,7 @@
       }
     </script>
 
-    <script>
-      /* Offline-first local fallback: keeps notes/profile/history on this device when the API is unreachable.
-   AI replies are not fabricated offline; the user is told when no local model is available. */
-      (() => {
-        const nativeFetch = window.fetch.bind(window);
-        const key = 'micro_helper_offline_v1';
-        const load = () => {
-          try {
-            return (
-              JSON.parse(localStorage.getItem(key)) || {
-                profile: {
-                  agent_name: 'Micro Helper',
-                  language: 'cs-CZ',
-                  style: 'friendly',
-                },
-                memories: [],
-                preferences: [],
-                messages: [],
-                nextId: 1,
-              }
-            );
-          } catch {
-            return {
-              profile: {
-                agent_name: 'Micro Helper',
-                language: 'cs-CZ',
-                style: 'friendly',
-              },
-              memories: [],
-              messages: [],
-              nextId: 1,
-            };
-          }
-        };
-        const save = data => localStorage.setItem(key, JSON.stringify(data));
-        const reply = (data, status = 200) =>
-          new Response(JSON.stringify(data), {
-            status,
-            headers: { 'Content-Type': 'application/json' },
-          });
-        window.fetch = async (input, init = {}) => {
-          try {
-            const response = await nativeFetch(input, init);
-            if (response.ok || response.status !== 404) return response;
-            throw new Error('API endpoint is not hosted');
-          } catch (error) {
-            const url = new URL(
-              typeof input === 'string' ? input : input.url,
-              location.href
-            );
-            if (
-              url.origin !== location.origin ||
-              !url.pathname.startsWith('/v1/')
-            )
-              throw error;
-            const method = (
-              init.method ||
-              (typeof input !== 'string' && input.method) ||
-              'GET'
-            ).toUpperCase();
-            let body = {};
-            try {
-              body = JSON.parse(init.body || '{}');
-            } catch {}
-            const db = load();
-            if (url.pathname === '/v1/profile' && method === 'GET')
-              return reply(db.profile);
-            if (url.pathname === '/v1/profile' && method === 'PUT') {
-              db.profile = { ...db.profile, ...body };
-              save(db);
-              return reply(db.profile);
-            }
-            if (url.pathname === '/v1/memories' && method === 'GET')
-              return reply({ memories: [...db.memories].reverse() });
-            if (url.pathname === '/v1/preferences' && method === 'GET')
-              return reply({ preferences: db.preferences || [] });
-            if (url.pathname === '/v1/preferences' && method === 'POST') {
-              db.preferences = db.preferences || [];
-              const category = String(body.category || 'other'),
-                preference = String(body.preference || '').trim(),
-                value = String(body.value || '').trim();
-              if (!preference || !value)
-                return reply({ detail: 'Preference nesmí být prázdná.' }, 422);
-              let item = db.preferences.find(
-                x => x.category === category && x.preference === preference
-              );
-              if (item) item.value = value;
-              else {
-                item = {
-                  id: db.nextId++,
-                  category,
-                  preference,
-                  value,
-                  source: 'user',
-                  updated_at: new Date().toISOString(),
-                };
-                db.preferences.push(item);
-              }
-              save(db);
-              return reply(item, 201);
-            }
-            const preferenceId = url.pathname.split('/').pop();
-            if (
-              url.pathname.startsWith('/v1/preferences/') &&
-              method === 'DELETE'
-            ) {
-              db.preferences = (db.preferences || []).filter(
-                x => x.id !== Number(preferenceId)
-              );
-              save(db);
-              return reply({ deleted: true });
-            }
-            const planMatch = url.pathname.match(
-              /^\/v1\/learning\/plans(?:\/([^/]+))?$/
-            );
-            if (url.pathname === '/v1/learning/plans' && method === 'GET') {
-              db.learningPlans = db.learningPlans || [];
-              return reply({
-                plans: [...db.learningPlans].sort((a, b) =>
-                  b.updated_at.localeCompare(a.updated_at)
-                ),
-              });
-            }
-            if (url.pathname === '/v1/learning/plans' && method === 'POST') {
-              db.learningPlans = db.learningPlans || [];
-              const title = String(body.title || '').trim(),
-                objective = String(body.objective || '').trim();
-              const status = String(body.status || 'draft'),
-                steps = Array.isArray(body.steps) ? body.steps : [],
-                sources = Array.isArray(body.sources) ? body.sources : [];
-              if (
-                !title ||
-                title.length > 120 ||
-                !objective ||
-                objective.length > 4000 ||
-                !['draft', 'active', 'paused'].includes(status) ||
-                steps.length > 40 ||
-                sources.length > 40
-              )
-                return reply({ detail: 'Neplatný učební plán.' }, 422);
-              const stamp = new Date().toISOString(),
-                plan = {
-                  id: crypto.randomUUID(),
-                  title,
-                  objective,
-                  status,
-                  steps,
-                  sources,
-                  version: 1,
-                  created_at: stamp,
-                  updated_at: stamp,
-                };
-              db.learningPlans.push(plan);
-              save(db);
-              return reply(plan, 201);
-            }
-            if (planMatch && method === 'GET') {
-              db.learningPlans = db.learningPlans || [];
-              const plan = db.learningPlans.find(
-                x => x.id === decodeURIComponent(planMatch[1])
-              );
-              return plan
-                ? reply(plan)
-                : reply({ detail: 'Učební plán nebyl nalezen.' }, 404);
-            }
-            if (planMatch && method === 'PUT') {
-              db.learningPlans = db.learningPlans || [];
-              const plan = db.learningPlans.find(
-                x => x.id === decodeURIComponent(planMatch[1])
-              );
-              if (!plan)
-                return reply({ detail: 'Učební plán nebyl nalezen.' }, 404);
-              const title = String(body.title || '').trim(),
-                objective = String(body.objective || '').trim(),
-                status = String(body.status || 'draft');
-              const steps = Array.isArray(body.steps) ? body.steps : [],
-                sources = Array.isArray(body.sources) ? body.sources : [];
-              if (
-                !title ||
-                title.length > 120 ||
-                !objective ||
-                objective.length > 4000 ||
-                !['draft', 'active', 'paused'].includes(status) ||
-                steps.length > 40 ||
-                sources.length > 40
-              )
-                return reply({ detail: 'Neplatný učební plán.' }, 422);
-              Object.assign(plan, {
-                title,
-                objective,
-                status,
-                steps,
-                sources,
-                version: plan.version + 1,
-                updated_at: new Date().toISOString(),
-              });
-              save(db);
-              return reply(plan);
-            }
-            if (planMatch && method === 'DELETE') {
-              db.learningPlans = db.learningPlans || [];
-              const before = db.learningPlans.length;
-              db.learningPlans = db.learningPlans.filter(
-                x => x.id !== decodeURIComponent(planMatch[1])
-              );
-              save(db);
-              return before === db.learningPlans.length
-                ? reply({ detail: 'Učební plán nebyl nalezen.' }, 404)
-                : reply({
-                    deleted: true,
-                    id: decodeURIComponent(planMatch[1]),
-                  });
-            }
-            if (url.pathname === '/v1/memories' && method === 'POST') {
-              const memory = {
-                id: db.nextId++,
-                content: String(body.content || '').trim(),
-                category: body.category || 'preference',
-                created_at: new Date().toISOString(),
-              };
-              if (!memory.content)
-                return reply({ detail: 'Poznámka nesmí být prázdná.' }, 422);
-              db.memories.push(memory);
-              save(db);
-              return reply(memory, 201);
-            }
-            const memoryMatch = url.pathname.match(/^\/v1\/memories\/(\d+)$/);
-            if (memoryMatch && method === 'PUT') {
-              const m = db.memories.find(x => x.id === Number(memoryMatch[1]));
-              if (!m) return reply({ detail: 'Poznámka nenalezena' }, 404);
-              m.content = String(body.content || '').trim();
-              m.category = body.category || m.category;
-              save(db);
-              return reply(m);
-            }
-            if (memoryMatch && method === 'DELETE') {
-              db.memories = db.memories.filter(
-                x => x.id !== Number(memoryMatch[1])
-              );
-              save(db);
-              return reply({ deleted: true });
-            }
-            if (url.pathname === '/v1/conversations' && method === 'GET')
-              return reply({ messages: db.messages });
-            if (url.pathname === '/v1/conversations' && method === 'DELETE') {
-              db.messages = [];
-              save(db);
-              return reply({ deleted: true });
-            }
-            if (url.pathname === '/v1/models')
-              return reply({ available: false, models: [] });
-            if (url.pathname === '/v1/status')
-              return reply({
-                product: 'Micro Helper',
-                mode: 'offline-local',
-                paid_api_required: false,
-                storage: {
-                  type: 'browser-localStorage',
-                  memories: db.memories.length,
-                  messages: db.messages.length,
-                },
-              });
-            if (url.pathname === '/v1/chat' && method === 'POST') {
-              const message = String(body.message || '').trim();
-              if (message) {
-                db.messages.push({
-                  id: db.nextId++,
-                  role: 'user',
-                  content: message,
-                  created_at: new Date().toISOString(),
-                });
-                save(db);
-              }
-              return reply({
-                reply:
-                  'Jsem v místním režimu. Poznámky a nastavení fungují v tomto zařízení. Přihlas se tlačítkem nahoře a zapni skutečné AI odpovědi i synchronizaci.',
-              });
-            }
-            throw error;
-          }
-        };
-        window.addEventListener('online', () => {
-          const status = document.getElementById('status');
-          if (status) status.textContent = 'Síť dostupná · ověřuji připojení';
-        });
-        window.addEventListener('offline', () => {
-          const status = document.getElementById('status');
-          if (status) status.textContent = 'Offline · místní režim';
-        });
-      })();
-    </script>
+
 
     <script>
       /* Czech browser voice; optional wake phrase only after manual activation in foreground. */
@@ -1630,6 +1154,7 @@
           try {
             const response = await apiFetch('/v1/preferences');
             const data = await response.json();
+            if (!response.ok) throw new Error(data.detail || 'Přihlas se pro přístup k preferencím.');
             root.replaceChildren();
             if (!data.preferences.length) {
               root.textContent =
@@ -1676,7 +1201,7 @@
               root.append(row);
             }
           } catch (error) {
-            root.textContent = 'Místní API není dostupné.';
+            root.textContent = error.message || 'Přihlas se pro přístup k preferencím.';
           }
         }
         $('preferenceForm')?.addEventListener('submit', async event => {
@@ -1771,8 +1296,7 @@
               root.append(row);
             }
           } catch (error) {
-            root.textContent =
-              'Seznam úkolů je dostupný při připojení k místnímu API.';
+            root.textContent = error.message || 'Přihlas se pro přístup k úkolům.';
           }
         }
         $('taskForm')?.addEventListener('submit', async event => {
@@ -1917,7 +1441,7 @@
               list.append(card);
             }
           } catch (e) {
-            list.textContent = 'Učební plány vyžadují spuštěné místní API.';
+            list.textContent = e.message || 'Přihlas se pro přístup k učebním plánům.';
           }
         }
         form?.addEventListener('submit', async e => {

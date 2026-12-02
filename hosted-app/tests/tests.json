@@ -72,25 +72,29 @@
     "expected": "Invalid pairing is rejected, commands remain disabled without a valid local session, and arbitrary shell execution is not exposed."
   },
   {
-    "name": "Keep offline mode honest and install the Android app",
+    "name": "Keep guest private data locked and install the Android app",
     "viewport": "mobile",
     "covers": [
       "PWA manifest and service worker",
       "mobile install flow",
       "Android APK build workflow",
-      "offline local persistence",
+      "guest-mode private data fail-closed",
+      "legacy local data preservation without automatic reads",
+      "no plaintext private records in localStorage/sessionStorage",
       "anonymous AI access denial",
       "no fabricated offline AI output"
     ],
-    "description": "Verifies local data remains usable offline, cloud features are not faked, and the Android install path is available.",
+    "description": "Verifies the offline app shell remains available while private guest records stay locked and legacy values are preserved untouched.",
     "steps": [
-      "Remain signed out and verify cloud-only actions explain that sign-in is required",
-      "Create a local note and reload the page to verify local persistence",
-      "After the first online visit, reload with the network disabled and verify the app shell plus JavaScript and CSS still load while cloud actions clearly report that they need a connection",
-      "Open the browser install option when supported or use Chrome's Install app menu",
-      "Open the GitHub Android build workflow and verify a successful run produces an installable debug APK artifact"
+      "In an isolated test browser profile, seed both legacy private-storage keys with harmless sentinel records and record their exact values.",
+      "Remain signed out, load the app and verify the privacy notice appears and no sentinel content is displayed.",
+      "Attempt chat, memory, preference, task and learning-plan actions; verify the UI requests sign-in and no new private records are written to localStorage or sessionStorage.",
+      "Verify both legacy sentinel values remain byte-for-byte unchanged and were not automatically read, migrated or deleted.",
+      "After the first online visit, disable the network and reload; verify the app shell and static assets load while private records remain locked.",
+      "Sign in and verify cloud-backed chat, memory and cross-device features are available for the authenticated account.",
+      "Open the GitHub Android build workflow and verify a successful run produces an installable debug APK artifact."
     ],
-    "expected": "Local data persists, cloud AI and remote commands are not fabricated offline, PWA installation is available where supported, and the Android workflow builds an APK artifact."
+    "expected": "Signed-out clients can load the offline shell but cannot read or write private records; legacy values remain untouched; authenticated cloud features work after sign-in; the Android workflow produces a debug APK artifact."
   },
   {
     "name": "Create and execute an AI task",
