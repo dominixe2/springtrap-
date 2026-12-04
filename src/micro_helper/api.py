@@ -17,7 +17,11 @@ from pydantic import BaseModel, Field
 
 from micro_helper.providers import ProviderConfigurationError, ProviderRequestError, generate_chat, provider_catalog
 
-app = FastAPI(title="Micro Helper", version="0.3.0")
+app = FastAPI(
+    title="Micro Helper",
+    version="0.3.0",
+    telemetry={"tracing": False, "metrics": False, "logs": False},
+)
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
