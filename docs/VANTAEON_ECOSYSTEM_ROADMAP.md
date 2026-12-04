@@ -50,14 +50,14 @@ Předchozí reporty nepoužívaly stejný čtyřdílný vážený model, proto n
 | Lokální bridge a bezpečnostní omezení | 25 | částečně / 7,5 | bridge/server.mjs; PR #13–#15 jsou otevřené a nesloučené |
 | Aktuální build, testy, lint a platformní release | 20 | částečně / 2 | workflow existuje, ale poslední dostupný úspěšný běh je 2026-10-22 a necílí na nové PR heads |
 
-**Nový posun:** PR #16 přidává samostatný Ed25519 verifier pro VANTAEON action envelope a sedm regresních testů. Izolovaný Node test běh 7/7 PASS; plný JARVIS CI/build NOT RUN.
+**Nový posun:** PR #16 přidává samostatný Ed25519 verifier pro VANTAEON action envelope a devět regresních testů. Izolovaný Node test běh 9/9 PASS; plný JARVIS CI/build NOT RUN.
 
 ## D. Integrace — 38 %
 
 | Akceptační kritérium | Váha | Stav / uznaný podíl | Důkaz |
 |---|---:|---|---|
 | Verzionovaný společný action-envelope kontrakt | 20 | hotovo / 20 | Micro Helper PR #75: contracts/v1/action-envelope.schema.json a bezpečnostní invariants |
-| JARVIS ověření podpisu, audience, digestu a nonce | 25 | částečně / 17,5 | JARVIS PR #16; sedm izolovaných Node testů PASS; bez plného CI |
+| JARVIS ověření podpisu, audience, digestu a nonce | 25 | částečně / 17,5 | JARVIS PR #16; devět izolovaných Node testů PASS; bez plného CI |
 | Ověření a autorizace v živých bridge/API route | 25 | chybí / 0 | verifier zatím není připojen do live bridge; policy se musí vyhodnocovat na příjemci |
 | Párování zařízení, správa klíčů a odvolání relace | 20 | chybí / 0 | registry, durable storage a revocation flow nejsou implementovány |
 | Cross-language test vectors a OS consumer | 10 | chybí / 0 | OS zatím kontrakt nekonzumuje |
