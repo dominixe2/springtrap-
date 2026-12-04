@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dominixe2/springtrap-/blob/integration/vantaeon-action-contract-v1/contracts/v1/action-envelope.schema.json",
+  "title": "VANTAEON inter-module action envelope",
+  "description": "Transport-neutral request metadata for authenticated actions between Micro Helper, JARVIS and VANTAEON OS. This schema does not authenticate a caller or authorize an operation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "request_id",
+    "issued_at",
+    "expires_at",
+    "nonce",
+    "issuer",
+    "audience",
+    "capability",
+    "operation",
+    "resource",
+    "arguments_sha256",
+    "signature"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "nonce": {
+      "type": "string",
+      "minLength": 22,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "issuer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "device_id",
+        "module"
+      ],
+      "properties": {
+        "device_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "module": {
+          "enum": [
+            "micro-helper",
+            "jarvis",
+            "vantaeon-os"
+          ]
+        }
+      }
+    },
+    "audience": {
+      "enum": [
+        "micro-helper",
+        "jarvis",
+        "vantaeon-os"
+      ]
+    },
+    "capability": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{1,95}$"
+    },
+    "operation": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.-]{1,95}$"
+    },
+    "resource": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "arguments_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "requested_risk": {
+      "enum": [
+        "low",
+        "elevated",
+        "critical"
+      ]
+    },
+    "approval_reference": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 256
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "key_id",
+        "value"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "Ed25519"
+        },
+        "key_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "value": {
+          "type": "string",
+          "minLength": 80,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      }
+    }
+  }
+}
