@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vantaeon.dev/contracts/assistant-envelope-v1.schema.json",
+  "title": "VANTAEON assistant interoperability envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "message_id",
+    "source",
+    "target",
+    "kind",
+    "created_at",
+    "payload"
+  ],
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "message_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "source": {
+      "$ref": "#/$defs/endpoint"
+    },
+    "target": {
+      "$ref": "#/$defs/endpoint"
+    },
+    "kind": {
+      "enum": [
+        "assistant.request",
+        "assistant.response",
+        "tool.proposal",
+        "tool.result",
+        "device.event"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payload": {
+      "type": "object"
+    },
+    "authorization": {
+      "$ref": "#/$defs/authorization"
+    }
+  },
+  "$defs": {
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product",
+        "instance_id"
+      ],
+      "properties": {
+        "product": {
+          "enum": [
+            "vantaeon-os",
+            "micro-helper",
+            "jarvis"
+          ]
+        },
+        "instance_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "capabilities"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "read-only",
+            "scoped"
+          ]
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "system.status.read",
+              "files.list",
+              "files.read",
+              "files.create",
+              "files.update",
+              "apps.launch",
+              "network.request"
+            ]
+          }
+        },
+        "grant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "confirmation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operation_hash",
+            "confirmed_at"
+          ],
+          "properties": {
+            "operation_hash": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "confirmed_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "tool.proposal"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "authorization"
+        ],
+        "properties": {
+          "authorization": {
+            "properties": {
+              "mode": {
+                "const": "scoped"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "assistant.request"
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "authorization": {
+            "default": {
+              "mode": "read-only",
+              "capabilities": []
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$comment": "Consumers MUST reject unknown capabilities, expired grants, missing authentication, replayed message_id values and any write-capable operation without a short-lived confirmation bound to the exact operation hash. Schema validation is not authentication."
+}
