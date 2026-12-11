@@ -180,6 +180,106 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "authorization": {
+            "properties": {
+              "mode": {
+                "const": "scoped"
+              }
+            }
+          },
+          "kind": {
+            "const": "tool.proposal"
+          }
+        },
+        "required": [
+          "authorization",
+          "kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "authorization": {
+            "required": [
+              "grant_id",
+              "expires_at"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "authorization": {
+            "properties": {
+              "capabilities": {
+                "contains": {
+                  "enum": [
+                    "files.create",
+                    "files.update"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "authorization"
+        ]
+      },
+      "then": {
+        "properties": {
+          "authorization": {
+            "required": [
+              "confirmation",
+              "grant_id",
+              "expires_at"
+            ],
+            "properties": {
+              "mode": {
+                "const": "scoped"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "authorization": {
+            "properties": {
+              "mode": {
+                "const": "read-only"
+              }
+            }
+          }
+        },
+        "required": [
+          "authorization"
+        ]
+      },
+      "then": {
+        "properties": {
+          "authorization": {
+            "properties": {
+              "capabilities": {
+                "items": {
+                  "enum": [
+                    "system.status.read",
+                    "files.list",
+                    "files.read"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "$comment": "Consumers MUST reject unknown capabilities, expired grants, missing authentication, replayed message_id values and any write-capable operation without a short-lived confirmation bound to the exact operation hash. Schema validation is not authentication."
