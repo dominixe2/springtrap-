@@ -124,5 +124,27 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "requested_risk": {
+            "enum": [
+              "elevated",
+              "critical"
+            ]
+          }
+        },
+        "required": [
+          "requested_risk"
+        ]
+      },
+      "then": {
+        "required": [
+          "approval_reference"
+        ]
+      }
+    }
+  ]
 }
