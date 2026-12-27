@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vantaeon.dev/contracts/action-envelope-v1.schema.json",
+  "title": "VANTAEON Action Envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "request_id", "issuer", "audience", "issued_at", "expires_at", "nonce", "action", "signature"],
+  "properties": {
+    "protocol": { "const": "vantaeon.action-envelope/1" },
+    "request_id": { "type": "string", "format": "uuid" },
+    "issuer": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "audience": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "issued_at": { "type": "integer", "minimum": 0 },
+    "expires_at": { "type": "integer", "minimum": 0 },
+    "nonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22,128}$" },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "capability", "risk", "arguments"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$" },
+        "capability": { "enum": ["read", "create", "update", "send", "share", "delete", "execute", "install", "security", "deploy"] },
+        "risk": { "enum": ["low", "moderate", "high", "critical"] },
+        "arguments": { "type": "object" },
+        "confirmation_ref": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "key_id", "value"],
+      "properties": {
+        "algorithm": { "const": "Ed25519" },
+        "key_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "value": { "type": "string", "pattern": "^[A-Za-z0-9_-]{80,128}$" }
+      }
+    }
+  }
+}
